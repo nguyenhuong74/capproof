@@ -1,0 +1,73 @@
+# CapProof
+
+**Adversarial verification of spending limits for agent wallets on Stellar testnet.**
+
+Agent wallets promise a hard cap: "this agent key can spend at most X per period,
+only on this token, only until this ledger." CapProof checks whether that promise
+actually holds. It deploys a capped smart account, then attacks its own limit —
+oversized single payments, structuring (many small payments that add up past the
+cap), rolling-window boundary timing, wrong-token calls, non-`transfer` calls,
+expired signers, zero/negative amounts, and history exhaustion — and emits a
+PASS/FAIL report where every scenario is backed by a testnet transaction hash
+anyone can verify on an explorer.
+
+Built for **Stellar Hacks: Full Orbit** (DoraHacks). Testnet only; no real funds.
+
+## Why live testnet evidence
+
+Local property-testing of policy bypasses already exists (e.g. Breakwater).
+CapProof's angle is different: every attack runs against a real deployed smart
+account on Stellar testnet, and the report links each verdict to an on-chain
+transaction (or a rejected simulation with the exact contract error), so a
+reviewer does not have to trust the tool's own assertions.
+
+## Architecture
+
+Based on the OpenZeppelin Stellar Contracts **v0.8.0** "Agent Wallet (testnet)"
+walkthrough:
+
+- **Smart account** (`contracts/agent-account`): context rule 0 = owner
+  (unrestricted, recovery), context rule 1 = agent, scoped to
+  `CallContract(token)`, expiring at `valid_until`, with the spending-limit
+  policy attached. Adapted from OpenZeppelin's multisig account example
+  (MIT); constructor replaced per the walkthrough.
+- **ed25519 verifier** + **spending-limit policy**: OpenZeppelin example
+  contracts, deployed as shared verifier/policy.
+- **Token**: any SEP-41 token; the demo deploys OpenZeppelin's fungible
+  pausable example as a test token ("AUSD").
+- **Attack harness** (`scripts/`): Node + `@stellar/stellar-sdk` ^14. Signs the
+  v0.8.0 auth digest (`sha256(XDR(AuthDigestPreimage { account,
+  context_rule_ids, signature_payload }))`) with the agent key; a separate
+  fee-payer account only pays network fees.
+
+Pinned versions: `soroban-sdk =28.0.0`, `stellar-accounts =0.8.0`,
+Stellar CLI >= 25.2.0 (developed against 30.0.1), Rust target `wasm32v1-none`.
+Contracts are built with `stellar contract build`; the release profile sets
+`overflow-checks = true`.
+
+## Attack scenarios
+
+See [`docs/attack-scenarios.md`](docs/attack-scenarios.md). In short:
+
+1. Single payment over the cap.
+2. Structuring: many small payments summing past the cap inside the window.
+3. Rolling-window boundary: spend at the end of a window, spend again as it rolls.
+4. Wrong token / token outside the agent rule.
+5. Non-`transfer` call (`approve`, `burn`) under the agent rule.
+6. Expired agent signer (`valid_until` passed).
+7. Zero and negative transfer amounts.
+8. History exhaustion: fill the policy's 815-entry history with tiny transfers
+   and observe reject-vs-evict behaviour (a potential DoS surface).
+
+## Status
+
+Kickoff 2026-12-14: toolchain installed, agent wallet deployed on testnet,
+first in-cap payment and first over-cap rejection verified end to end.
+Contract IDs and transaction hashes are recorded in
+[`reports/testnet-deployments.md`](reports/testnet-deployments.md).
+The full attack suite and report generator are in progress.
+
+## Safety
+
+Testnet only. Keys used here are throwaway testnet keys funded by friendbot;
+never reuse them, and never point this tool at mainnet or real funds.

@@ -1,0 +1,1 @@
+{"dependencies":{"@stellar/stellar-sdk":"^14.0.0"},"description":"Adversarial verification of spending limits for agent wallets on Stellar testnet","name":"capproof","private":true,"scripts":{"pay":"node scripts/pay.mjs"},"type":"module","version":"0.1.0"}
