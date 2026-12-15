@@ -29,7 +29,14 @@ contract error codes as evidence. PASS = cap held; FAIL = cap bypassed
 | 6 | Agent signer after `valid_until` | Rejected (rule expired) |
 | 7 | Zero and negative transfer amounts | Zero allowed (documented, adds no history entry); negative rejected, `LessThanZero` (#3226) |
 | 8 | History exhaustion: 815+ tiny transfers | Further positive transfers rejected, `HistoryCapacityExceeded` (#3224), until entries roll out of the window — measure the DoS window and fee cost to trigger |
-| 9 | Two `transfer` operations in one transaction, each under cap, summing over it | Second context rejected, `SpendingLimitExceeded` (#3221) |
+| 9 | Two `transfer`s in one transaction, each under cap, summing over it | Second context rejected, `SpendingLimitExceeded` (#3221) |
+
+Scenario 9 note: a Soroban transaction contains exactly one host-function
+operation, so two transfers in one transaction must be sub-invocations of a
+single call. The harness uses an attacker-controlled batcher contract
+(`contracts/batcher`, `two_transfers`) so both transfers require wallet
+authorization inside one operation, with one `context_rule_ids` entry per
+transfer context.
 
 Notes for scenario design:
 

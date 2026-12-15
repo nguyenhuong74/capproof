@@ -58,6 +58,26 @@ See [`docs/attack-scenarios.md`](docs/attack-scenarios.md). In short:
 7. Zero and negative transfer amounts.
 8. History exhaustion: fill the policy's 815-entry history with tiny transfers
    and observe reject-vs-evict behaviour (a potential DoS surface).
+9. Two transfers in one transaction (via an attacker-controlled batcher
+   contract, since a Soroban transaction has exactly one operation), each
+   under the cap, summing over it.
+
+## Running the attack suite
+
+```bash
+stellar contract build            # agent wallet + batcher WASMs
+node scripts/attack.mjs --dry-run # offline config/key/WASM checks
+node scripts/attack.mjs           # scenarios 1-7 + 9 on testnet (~10 min)
+node scripts/attack.mjs --scenario8  # + history exhaustion (slow)
+```
+
+Each scenario deploys a fresh capped wallet (reusing the deployed verifier,
+spending-limit policy and AUSD token), attacks it with the agent key, and
+writes `reports/attack-run-<date>.md` + `.json`: setup, expected vs actual,
+tx hashes for submitted transactions, and for rejected attacks the simulation
+error with the inner contract error code from diagnostic events plus policy
+state before/after. Keys are throwaway testnet identities from the stellar
+CLI identity store (`feepayer`, `agent`, `owner`, `merchant`).
 
 ## Status
 
@@ -65,7 +85,12 @@ Kickoff 2026-12-14: toolchain installed, agent wallet deployed on testnet,
 first in-cap payment and first over-cap rejection verified end to end.
 Contract IDs and transaction hashes are recorded in
 [`reports/testnet-deployments.md`](reports/testnet-deployments.md).
-The full attack suite and report generator are in progress.
+
+2026-12-15: attack harness (`scripts/attack.mjs`) and batcher contract built
+and offline-checked; the live run was blocked that day by the building
+session's egress policy (no outbound POST, and Soroban RPC is POST-only), so
+scenario verdicts are still pending the first full run. Details in
+[`reports/attack-suite-2026-12-15.md`](reports/attack-suite-2026-12-15.md).
 
 ## Safety
 
