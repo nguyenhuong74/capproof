@@ -87,13 +87,14 @@ Contract IDs and transaction hashes are recorded in
 [`reports/testnet-deployments.md`](reports/testnet-deployments.md).
 
 2026-12-15: attack harness (`scripts/attack.mjs`) and batcher contract built,
-then run live on testnet: **scenarios 1–7 and 9 all PASS (8/8)** — the cap
+then run live on testnet: **all 9 scenarios PASS (9/9)** — the cap
 held against oversized, structured, wrong-token, non-`transfer`, expired,
-zero/negative, rolling-window-boundary, and two-transfers-in-one-transaction
-attacks. Full evidence with tx hashes in
+zero/negative, rolling-window-boundary, two-transfers-in-one-transaction, and
+815-entry history-exhaustion attacks. Scenario 8 also measured the DoS
+surface: filling the policy history bricks the agent for positive transfers
+until entries roll out of the window (~1 day at the default period), at a
+testnet fee cost of ~9.95 XLM. Full evidence with tx hashes in
 [`reports/attack-run-2026-12-15.md`](reports/attack-run-2026-12-15.md).
-Scenario 8 (815-entry history exhaustion) is still to run
-(`node scripts/attack.mjs --scenario8`).
 
 ## Safety
 

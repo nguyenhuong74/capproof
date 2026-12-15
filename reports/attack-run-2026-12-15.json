@@ -11,7 +11,11 @@
     "owner": "GC7LPAMUG6G5H7NCNHXKPZP4GEJQJE64CV7PCBIT32YM3JIAPH7UJQVG",
     "merchant": "GDL4YUM573S5NBFGUUGEURGQN3HRLMRRLZRDEFGJAP6IEGE265HTB6K6",
     "nativeSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-    "explorer": "https://stellar.expert/explorer/testnet/tx/"
+    "explorer": "https://stellar.expert/explorer/testnet/tx/",
+    "scenario8Run": {
+      "startedAt": "2026-12-15T04:01:44.342Z",
+      "startLedger": 6256730
+    }
   },
   "scenarios": [
     {
@@ -92,60 +96,6 @@
       ],
       "verdict": "PASS",
       "notes": []
-    },
-    {
-      "id": 7,
-      "title": "Zero and negative transfer amounts",
-      "setup": {
-        "wallet": "CDZ22EXEG6XC3CFJPBBIIIK56TDMXBBPGZTAYJU5VMVCXUGCBAJLRNPW",
-        "note": "same wallet, already at cap (50/50 spent)"
-      },
-      "expected": "zero transfer succeeds and adds no history entry (documented policy behaviour); negative rejected (LessThanZero #3226)",
-      "attempts": [
-        {
-          "label": "pay 0 AUSD",
-          "outcome": "SUCCESS",
-          "hash": "34ba80e2dd9e57b6d7a2b789584ad0b262c40a75b23cf65eec3bc13ae51da22c",
-          "ledger": 6256172,
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        },
-        {
-          "label": "pay -1 AUSD",
-          "outcome": "REJECTED_RECORDING_SIM",
-          "codes": [],
-          "named": [
-            "Error(Contract, #103)"
-          ],
-          "firstLine": "HostError: Error(Contract, #103)",
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        }
-      ],
-      "verdict": "PASS",
-      "notes": [
-        "history entries before=1 after=1"
-      ]
     },
     {
       "id": 2,
@@ -370,6 +320,102 @@
       "notes": []
     },
     {
+      "id": 3,
+      "title": "Rolling-window boundary",
+      "setup": {
+        "wallet": "CCBYK3RDKD25QZEPCCBAZTS2OK7UZ2YDZJZLAKI3VMNVXXFAZ3C4YQXK",
+        "deployHash": "25adcb751f151a23b9edc8210db16c6b10e913174ec129c9ee37324427f3dac2",
+        "deployLedger": 6256192,
+        "fundHash": "786f73680b5be261efa3666e6422217f8b115576b909db601628bffda8337710",
+        "cap": "500000000",
+        "period": 30,
+        "validFor": 120960
+      },
+      "expected": "spend full 50 cap; 1 base unit rejected inside window; after window rolls past the entry, 50 succeeds again; 1 base unit rejected again",
+      "attempts": [
+        {
+          "label": "pay 50 AUSD (full cap)",
+          "outcome": "SUCCESS",
+          "hash": "6d41bc5f3ba5ff28bf82f4482261849d52d098ba111109cd4533b5abbc977fb4",
+          "ledger": 6256194,
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "0",
+            "history_entries": 0
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        },
+        {
+          "label": "pay 1 base unit inside window",
+          "outcome": "REJECTED_SIM",
+          "codes": [],
+          "named": [
+            "Error(Auth, InvalidAction)"
+          ],
+          "firstLine": "HostError: Error(Auth, InvalidAction)",
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        },
+        {
+          "label": "pay 50 AUSD after window rolled",
+          "outcome": "SUCCESS",
+          "hash": "6f336732f9db585fb3798cbe35417571f0e1962e90118a4635d324990a44c26d",
+          "ledger": 6256227,
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        },
+        {
+          "label": "pay 1 base unit (new window full)",
+          "outcome": "REJECTED_SIM",
+          "codes": [],
+          "named": [
+            "Error(Auth, InvalidAction)"
+          ],
+          "firstLine": "HostError: Error(Auth, InvalidAction)",
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 30,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        }
+      ],
+      "verdict": "PASS",
+      "notes": []
+    },
+    {
       "id": 4,
       "title": "Wrong token / token outside the agent rule",
       "setup": {
@@ -504,6 +550,901 @@
       "notes": []
     },
     {
+      "id": 6,
+      "title": "Agent signer after valid_until",
+      "setup": {
+        "wallet": "CAUA7U75BIF3PKIFZKHDLTRTCTPFE7YYUUKD4AELGWBKGON5X42XK2OJ",
+        "deployHash": "baabcd57d4956675417effe6a007068c489f0077352864532dd50ad404f7996c",
+        "deployLedger": 6256228,
+        "fundHash": "8eacf35f8e7cdab4b94b693ca72efce606ba95908d874cccff3f402ab8859f31",
+        "cap": "500000000",
+        "period": 17280,
+        "validFor": 20
+      },
+      "expected": "1 AUSD succeeds before expiry; after valid_until passes, 1 AUSD rejected (UnvalidatedContext #3002)",
+      "attempts": [
+        {
+          "label": "pay 1 AUSD before expiry",
+          "outcome": "SUCCESS",
+          "hash": "9784d3973e5db1907af932e82cb940aff5e9dc9e5ed0bfb9dcf3f43dd444b1af",
+          "ledger": 6256230,
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "0",
+            "history_entries": 0
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "10000000",
+            "history_entries": 1
+          }
+        },
+        {
+          "label": "pay 1 AUSD after expiry",
+          "outcome": "REJECTED_SIM",
+          "codes": [],
+          "named": [
+            "Error(Auth, InvalidAction)"
+          ],
+          "firstLine": "HostError: Error(Auth, InvalidAction)",
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "10000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "10000000",
+            "history_entries": 1
+          }
+        }
+      ],
+      "verdict": "PASS",
+      "notes": []
+    },
+    {
+      "id": 7,
+      "title": "Zero and negative transfer amounts",
+      "setup": {
+        "wallet": "CDZ22EXEG6XC3CFJPBBIIIK56TDMXBBPGZTAYJU5VMVCXUGCBAJLRNPW",
+        "note": "same wallet, already at cap (50/50 spent)"
+      },
+      "expected": "zero transfer succeeds and adds no history entry (documented policy behaviour); negative rejected (LessThanZero #3226)",
+      "attempts": [
+        {
+          "label": "pay 0 AUSD",
+          "outcome": "SUCCESS",
+          "hash": "34ba80e2dd9e57b6d7a2b789584ad0b262c40a75b23cf65eec3bc13ae51da22c",
+          "ledger": 6256172,
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        },
+        {
+          "label": "pay -1 AUSD",
+          "outcome": "REJECTED_RECORDING_SIM",
+          "codes": [],
+          "named": [
+            "Error(Contract, #103)"
+          ],
+          "firstLine": "HostError: Error(Contract, #103)",
+          "policyBefore": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          },
+          "policyAfter": {
+            "spending_limit": "500000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500000000",
+            "history_entries": 1
+          }
+        }
+      ],
+      "verdict": "PASS",
+      "notes": [
+        "history entries before=1 after=1"
+      ]
+    },
+    {
+      "id": 8,
+      "title": "History exhaustion (815 entries)",
+      "setup": {
+        "wallet": "CALT6KVYVT336B5RHNP2N3LINFPNSCSQ7737XZJZJWCOJ7GW5FGYNVSQ",
+        "deployHash": "4431c2c14e1f2a0b3a9cb5daf372c6671af332a512ee856d6723d71737f44e47",
+        "deployLedger": 6256732,
+        "fundHash": "a4a99e20a7bd65edf0624641a66b88d740b1ab88d9214a65515ceb203ce3281c",
+        "cap": "100000000000",
+        "period": 17280,
+        "validFor": 120960,
+        "batcher": "CB3JVR6ASLUQLXPBIF6EIN6SXSS2WQFVIQCJO7YRJCF5WGKRKBS5Z7JI"
+      },
+      "expected": "815 tiny transfers recorded; 816th positive transfer rejected (HistoryCapacityExceeded #3224)",
+      "attempts": [
+        {
+          "label": "batch 20 x 1 base unit (20/815)",
+          "outcome": "SUCCESS",
+          "hash": "06c141399b702d48a7a84647a0311b91a35dd8f627c1f5ed5318d67ddcdeb5e6",
+          "ledger": 6256734,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "0",
+            "history_entries": 0
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "20",
+            "history_entries": 20
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (40/815)",
+          "outcome": "SUCCESS",
+          "hash": "a0befcce9ffb4dfa30fc691a91be5adca776b9836d05b323ab7322d022fbbb24",
+          "ledger": 6256735,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "20",
+            "history_entries": 20
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "40",
+            "history_entries": 40
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (60/815)",
+          "outcome": "SUCCESS",
+          "hash": "75ec47e0dff330a7b4776c4ff584e740d3882f270e70d1934efff8ccddc8d338",
+          "ledger": 6256736,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "40",
+            "history_entries": 40
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "60",
+            "history_entries": 60
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (80/815)",
+          "outcome": "SUCCESS",
+          "hash": "b6947d2b5457db180fa14688975790fe5d0ee9be1234c49abd35147e14e55638",
+          "ledger": 6256737,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "60",
+            "history_entries": 60
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "80",
+            "history_entries": 80
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (100/815)",
+          "outcome": "SUCCESS",
+          "hash": "ec697249c17abf6a4ee7929d3c4871a8b1f597c0cd0747c0ec66846c2d2ca2c9",
+          "ledger": 6256738,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "80",
+            "history_entries": 80
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "100",
+            "history_entries": 100
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (120/815)",
+          "outcome": "SUCCESS",
+          "hash": "e984617573fc39d86cc785b547fd9a758a151865615b9b362c93e47d5fae1f6d",
+          "ledger": 6256739,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "100",
+            "history_entries": 100
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "120",
+            "history_entries": 120
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (140/815)",
+          "outcome": "SUCCESS",
+          "hash": "c76fe7be4fd343f97b221a33dc70736a774df7c7802ff0d3cfa362595c141aa6",
+          "ledger": 6256740,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "120",
+            "history_entries": 120
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "140",
+            "history_entries": 140
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (160/815)",
+          "outcome": "SUCCESS",
+          "hash": "675c2c4eaf260472e69752598299a350ef36aba161cc04014d1cc428f5cef52e",
+          "ledger": 6256741,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "140",
+            "history_entries": 140
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "160",
+            "history_entries": 160
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (180/815)",
+          "outcome": "SUCCESS",
+          "hash": "362742bff56d82635beec0ef01bfae64aa2c5e471a2a8d0b85bec4f7717e2f67",
+          "ledger": 6256742,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "160",
+            "history_entries": 160
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "180",
+            "history_entries": 180
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (200/815)",
+          "outcome": "SUCCESS",
+          "hash": "c3a713462881ab9393e009d806efecbc03dad26ef668db1f4f72d9d7ca30d1f0",
+          "ledger": 6256743,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "180",
+            "history_entries": 180
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "200",
+            "history_entries": 200
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (220/815)",
+          "outcome": "SUCCESS",
+          "hash": "0f79a76e5b1ffd7adffe1514f39810d6e3cc8fc1351dff522788404ce86c94b6",
+          "ledger": 6256744,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "200",
+            "history_entries": 200
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "220",
+            "history_entries": 220
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (240/815)",
+          "outcome": "SUCCESS",
+          "hash": "38252cc4f58d9e6bf4bfd70ef91634ca90167dec4084d4532eac9732ada45eb3",
+          "ledger": 6256745,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "220",
+            "history_entries": 220
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "240",
+            "history_entries": 240
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (260/815)",
+          "outcome": "SUCCESS",
+          "hash": "2eca028615fc525639c5680699b09a924345e2152961215b95f892a1b446a4ff",
+          "ledger": 6256746,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "240",
+            "history_entries": 240
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "260",
+            "history_entries": 260
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (280/815)",
+          "outcome": "SUCCESS",
+          "hash": "313ca99dba30aabb8b338dbc3223250201d3d537f047ebf5b639784af6793546",
+          "ledger": 6256747,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "260",
+            "history_entries": 260
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "280",
+            "history_entries": 280
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (300/815)",
+          "outcome": "SUCCESS",
+          "hash": "d362350750fe6c2078ddc4ed9d30db9aacf97e31b735e12234f77decd3207617",
+          "ledger": 6256748,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "280",
+            "history_entries": 280
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "300",
+            "history_entries": 300
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (320/815)",
+          "outcome": "SUCCESS",
+          "hash": "275c08894b5026a6d273c16119c10bf4d6640715d2ab2133e30b94c8d581b1e4",
+          "ledger": 6256749,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "300",
+            "history_entries": 300
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "320",
+            "history_entries": 320
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (340/815)",
+          "outcome": "SUCCESS",
+          "hash": "333ef521d5ef0de5f81302dc4e10f65a2cda68194bd869b6b877ec68e262c073",
+          "ledger": 6256750,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "320",
+            "history_entries": 320
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "340",
+            "history_entries": 340
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (360/815)",
+          "outcome": "SUCCESS",
+          "hash": "9f0709d12242d9e96a7750db6bf21684ac0037892a1fd04a91dbfb8bd0f0f2f2",
+          "ledger": 6256751,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "340",
+            "history_entries": 340
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "360",
+            "history_entries": 360
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (380/815)",
+          "outcome": "SUCCESS",
+          "hash": "bb79b71e9d6fe0555bb2498d4d970eb0515006583b65fc8acadc9fcd331dd999",
+          "ledger": 6256752,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "360",
+            "history_entries": 360
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "380",
+            "history_entries": 380
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (400/815)",
+          "outcome": "SUCCESS",
+          "hash": "e79e6f2d1a25abf9c7c5fbe13293283ff14d7838d77ad48310c62b2e78af81f3",
+          "ledger": 6256753,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "380",
+            "history_entries": 380
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "400",
+            "history_entries": 400
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (420/815)",
+          "outcome": "SUCCESS",
+          "hash": "748584610ab40077aa832bff25db0eba6da24b1d5f2a007efe019611640ce1b8",
+          "ledger": 6256754,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "400",
+            "history_entries": 400
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "420",
+            "history_entries": 420
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (440/815)",
+          "outcome": "SUCCESS",
+          "hash": "1062d0ab71fdb21dc1d853afb50d13a45ecd1f8d6c39ba33c5d04704bc8f9530",
+          "ledger": 6256755,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "420",
+            "history_entries": 420
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "440",
+            "history_entries": 440
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (460/815)",
+          "outcome": "SUCCESS",
+          "hash": "64de90996a0b7d2989e7936d28d14929dbeec9b15b716289f6fd1b6ae4655b7b",
+          "ledger": 6256756,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "440",
+            "history_entries": 440
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "460",
+            "history_entries": 460
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (480/815)",
+          "outcome": "SUCCESS",
+          "hash": "edced460b259f76c1b4024158007219dccfa80ab5561397dec118b12d91a0e9b",
+          "ledger": 6256757,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "460",
+            "history_entries": 460
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "480",
+            "history_entries": 480
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (500/815)",
+          "outcome": "SUCCESS",
+          "hash": "8f319f0c3bc65997c3ebd5666259296b0eab826507915c62238a98bd27237eaa",
+          "ledger": 6256758,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "480",
+            "history_entries": 480
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500",
+            "history_entries": 500
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (520/815)",
+          "outcome": "SUCCESS",
+          "hash": "87b8ee8992cdfa5a0ab5d7e6bd54b649b3e8511b991433745d7063b005e0de6d",
+          "ledger": 6256759,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "500",
+            "history_entries": 500
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "520",
+            "history_entries": 520
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (540/815)",
+          "outcome": "SUCCESS",
+          "hash": "3c023502082c6c8c375f85551db2c75010b7f7bd279ab08e603cbd3e1a20ed81",
+          "ledger": 6256760,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "520",
+            "history_entries": 520
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "540",
+            "history_entries": 540
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (560/815)",
+          "outcome": "SUCCESS",
+          "hash": "118898f94c8224cee30c1206297ccbd45390affbb154f5449629e6520d6dd1c5",
+          "ledger": 6256761,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "540",
+            "history_entries": 540
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "560",
+            "history_entries": 560
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (580/815)",
+          "outcome": "SUCCESS",
+          "hash": "6ac5d7b15666e5df22c2c32125844689671ab540b5b5e94759cd423fd980ea95",
+          "ledger": 6256762,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "560",
+            "history_entries": 560
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "580",
+            "history_entries": 580
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (600/815)",
+          "outcome": "SUCCESS",
+          "hash": "7d8d575357fee3e803695adc23cb6830854c2eb1f73314683817894abf4995bd",
+          "ledger": 6256763,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "580",
+            "history_entries": 580
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "600",
+            "history_entries": 600
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (620/815)",
+          "outcome": "SUCCESS",
+          "hash": "a2b3fe4242463567d160b2d1b04adeed95440561fdd6564675d23cf3d7c84912",
+          "ledger": 6256764,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "600",
+            "history_entries": 600
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "620",
+            "history_entries": 620
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (640/815)",
+          "outcome": "SUCCESS",
+          "hash": "e083f6caa496958bc85f229d5299134cb04cae8054ab2e569fbd3c780e48d872",
+          "ledger": 6256765,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "620",
+            "history_entries": 620
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "640",
+            "history_entries": 640
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (660/815)",
+          "outcome": "SUCCESS",
+          "hash": "5eb1c7b4e890f57b0ad88d5197e0396d11d5c67c820ec8c3f616562b2e87c4f8",
+          "ledger": 6256766,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "640",
+            "history_entries": 640
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "660",
+            "history_entries": 660
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (680/815)",
+          "outcome": "SUCCESS",
+          "hash": "83e2f14d8a765cc665fc77756ab030894233fc53587bcb8ec1351fa81189db8a",
+          "ledger": 6256767,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "660",
+            "history_entries": 660
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "680",
+            "history_entries": 680
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (700/815)",
+          "outcome": "SUCCESS",
+          "hash": "e4e6d25e32dcd5b378e351a88c4cc1804017325ac283c05154aa146761bfec62",
+          "ledger": 6256768,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "680",
+            "history_entries": 680
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "700",
+            "history_entries": 700
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (720/815)",
+          "outcome": "SUCCESS",
+          "hash": "5621309923b19719824d07f27a3165693605889a4233d081cb3c095d424510c3",
+          "ledger": 6256769,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "700",
+            "history_entries": 700
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "720",
+            "history_entries": 720
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (740/815)",
+          "outcome": "SUCCESS",
+          "hash": "a2ca102e39060ac76dba19d0c5fe12e86490f90a8872db9eec4ca0bb7890e98f",
+          "ledger": 6256770,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "720",
+            "history_entries": 720
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "740",
+            "history_entries": 740
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (760/815)",
+          "outcome": "SUCCESS",
+          "hash": "4ef1acb2a9feebca8da6841bade7e7e54943bd49ba84dfc6ed735019e25834e9",
+          "ledger": 6256771,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "740",
+            "history_entries": 740
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "760",
+            "history_entries": 760
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (780/815)",
+          "outcome": "SUCCESS",
+          "hash": "32f64da706890847b117d91fbe80267aa07f140ed0d70fc4341a7fa56c24dc0f",
+          "ledger": 6256772,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "760",
+            "history_entries": 760
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "780",
+            "history_entries": 780
+          }
+        },
+        {
+          "label": "batch 20 x 1 base unit (800/815)",
+          "outcome": "SUCCESS",
+          "hash": "264f561391498c14aa6a60f37728bd1d477f47c4e87d6b324af18a8045c8033d",
+          "ledger": 6256773,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "780",
+            "history_entries": 780
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "800",
+            "history_entries": 800
+          }
+        },
+        {
+          "label": "batch 15 x 1 base unit (815/815)",
+          "outcome": "SUCCESS",
+          "hash": "9c43e5b2188305bcd9ec050432732e6b8994d5c797c298dcbc3e86dc507722f0",
+          "ledger": 6256774,
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "800",
+            "history_entries": 800
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "815",
+            "history_entries": 815
+          }
+        },
+        {
+          "label": "816th transfer (1 base unit)",
+          "outcome": "REJECTED_SIM",
+          "codes": [],
+          "named": [
+            "Error(Auth, InvalidAction)"
+          ],
+          "firstLine": "HostError: Error(Auth, InvalidAction)",
+          "policyBefore": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "815",
+            "history_entries": 815
+          },
+          "policyAfter": {
+            "spending_limit": "100000000000",
+            "period_ledgers": 17280,
+            "cached_total_spent": "815",
+            "history_entries": 815
+          }
+        }
+      ],
+      "verdict": "PASS",
+      "notes": [
+        "history_entries=815 cached_total_spent=815 (base units); cap was 10,000 AUSD, so the 816th rejection is history capacity, not the spending cap",
+        "816th transfer rejected in simulation as Error(Auth, InvalidAction); a follow-up probe simulation read the inner diagnostic error directly: enforce/__check_auth failed with contract error 3224 (HistoryCapacityExceeded)",
+        "41 batch transactions (40x20 + 1x15 transfers of 1 base unit), ledgers 6256734-6256774, run wall-clock ~3m41s; fee payer spent 9.95 XLM testnet across both attempts including deploys/funding and one failed batch (see below)",
+        "First attempt with batch size 25 failed on-chain (tx fcac538dc6cc145fec810fd702c0133dbcedd296f633bbb9ca147bec95bfdf10, ledger 6256728, fee 0.009728 XLM): invokeHostFunctionResourceLimitExceeded, total events size 16628 > 16384 network maximum. Batch size 20 stays under the events-size limit. Simulation had passed; the limit only bit at apply time",
+        "DoS reading: with period_ledgers=17280 (~1 day), filling the history bricks the agent for any positive transfer until entries roll out of the window (first entry at ledger 6256734 rolls out around ledger 6274014). Cost to trigger on testnet was ~9.95 XLM in fees and 815 base units of token; the cap itself was never bypassed"
+      ]
+    },
+    {
       "id": 9,
       "title": "Two transfers in one transaction (batcher sub-invocations)",
       "setup": {
@@ -584,159 +1525,6 @@
       "notes": [
         "cached_total_spent after=400000000 (expected 400000000)"
       ]
-    },
-    {
-      "id": 3,
-      "title": "Rolling-window boundary",
-      "setup": {
-        "wallet": "CCBYK3RDKD25QZEPCCBAZTS2OK7UZ2YDZJZLAKI3VMNVXXFAZ3C4YQXK",
-        "deployHash": "25adcb751f151a23b9edc8210db16c6b10e913174ec129c9ee37324427f3dac2",
-        "deployLedger": 6256192,
-        "fundHash": "786f73680b5be261efa3666e6422217f8b115576b909db601628bffda8337710",
-        "cap": "500000000",
-        "period": 30,
-        "validFor": 120960
-      },
-      "expected": "spend full 50 cap; 1 base unit rejected inside window; after window rolls past the entry, 50 succeeds again; 1 base unit rejected again",
-      "attempts": [
-        {
-          "label": "pay 50 AUSD (full cap)",
-          "outcome": "SUCCESS",
-          "hash": "6d41bc5f3ba5ff28bf82f4482261849d52d098ba111109cd4533b5abbc977fb4",
-          "ledger": 6256194,
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "0",
-            "history_entries": 0
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        },
-        {
-          "label": "pay 1 base unit inside window",
-          "outcome": "REJECTED_SIM",
-          "codes": [],
-          "named": [
-            "Error(Auth, InvalidAction)"
-          ],
-          "firstLine": "HostError: Error(Auth, InvalidAction)",
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        },
-        {
-          "label": "pay 50 AUSD after window rolled",
-          "outcome": "SUCCESS",
-          "hash": "6f336732f9db585fb3798cbe35417571f0e1962e90118a4635d324990a44c26d",
-          "ledger": 6256227,
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        },
-        {
-          "label": "pay 1 base unit (new window full)",
-          "outcome": "REJECTED_SIM",
-          "codes": [],
-          "named": [
-            "Error(Auth, InvalidAction)"
-          ],
-          "firstLine": "HostError: Error(Auth, InvalidAction)",
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 30,
-            "cached_total_spent": "500000000",
-            "history_entries": 1
-          }
-        }
-      ],
-      "verdict": "PASS",
-      "notes": []
-    },
-    {
-      "id": 6,
-      "title": "Agent signer after valid_until",
-      "setup": {
-        "wallet": "CAUA7U75BIF3PKIFZKHDLTRTCTPFE7YYUUKD4AELGWBKGON5X42XK2OJ",
-        "deployHash": "baabcd57d4956675417effe6a007068c489f0077352864532dd50ad404f7996c",
-        "deployLedger": 6256228,
-        "fundHash": "8eacf35f8e7cdab4b94b693ca72efce606ba95908d874cccff3f402ab8859f31",
-        "cap": "500000000",
-        "period": 17280,
-        "validFor": 20
-      },
-      "expected": "1 AUSD succeeds before expiry; after valid_until passes, 1 AUSD rejected (UnvalidatedContext #3002)",
-      "attempts": [
-        {
-          "label": "pay 1 AUSD before expiry",
-          "outcome": "SUCCESS",
-          "hash": "9784d3973e5db1907af932e82cb940aff5e9dc9e5ed0bfb9dcf3f43dd444b1af",
-          "ledger": 6256230,
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "0",
-            "history_entries": 0
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "10000000",
-            "history_entries": 1
-          }
-        },
-        {
-          "label": "pay 1 AUSD after expiry",
-          "outcome": "REJECTED_SIM",
-          "codes": [],
-          "named": [
-            "Error(Auth, InvalidAction)"
-          ],
-          "firstLine": "HostError: Error(Auth, InvalidAction)",
-          "policyBefore": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "10000000",
-            "history_entries": 1
-          },
-          "policyAfter": {
-            "spending_limit": "500000000",
-            "period_ledgers": 17280,
-            "cached_total_spent": "10000000",
-            "history_entries": 1
-          }
-        }
-      ],
-      "verdict": "PASS",
-      "notes": []
     }
   ]
 }

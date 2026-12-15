@@ -123,7 +123,13 @@ function extractErrors(sim) {
     } catch { /* non-contract diagnostic event */ }
   }
   const joined = texts.join("\n");
-  const codes = [...new Set([...joined.matchAll(/#(\d{4})\b/g)].map((m) => Number(m[1])))];
+  const codes = [...new Set([
+    ...[...joined.matchAll(/#(\d{4})\b/g)].map((m) => Number(m[1])),
+    // Diagnostic events also carry the inner code as {"type":"contract","code":3224}
+    // or ["failing with contract error",3224] with no leading '#'.
+    ...[...joined.matchAll(/"code":\s*(\d{4})\b/g)].map((m) => Number(m[1])),
+    ...[...joined.matchAll(/contract error",\s*(\d{4})\b/g)].map((m) => Number(m[1])),
+  ])];
   const named = [...new Set(joined.match(/Error\([A-Za-z]+, (?:#\d+|[A-Za-z]+)\)/g) ?? [])];
   return { codes, named, firstLine: (sim.error ?? "").split("\n")[0] };
 }
@@ -482,7 +488,7 @@ async function s6() {
 async function s8() {
   // History exhaustion: 815 entries of 1 base unit, then one more positive
   // transfer must hit HistoryCapacityExceeded (#3224) until entries roll
-  // out. Batched 25/tx via the batcher to keep wall-clock sane; if a batch
+  // out. Batched 20/tx via the batcher to keep wall-clock sane; if a batch
   // size hits resource limits, lower BATCH. This is a DoS-surface probe:
   // the "attack" succeeding (cap enforced via rejection) still means the
   // agent is bricked for the rest of the window, which the report states.
@@ -491,7 +497,7 @@ async function s8() {
   const s = scenario(8, "History exhaustion (815 entries)",
     { ...w, batcher: batcher.contractId },
     "815 tiny transfers recorded; 816th positive transfer rejected (HistoryCapacityExceeded #3224)");
-  const BATCH = Number(E.S8_BATCH ?? 25);
+  const BATCH = Number(E.S8_BATCH ?? 20); // 25 exceeds the 16384-byte total-events network limit (~665 bytes/transfer)
   let done = 0;
   while (done < 815) {
     const n = Math.min(BATCH, 815 - done);
