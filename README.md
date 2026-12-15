@@ -86,11 +86,14 @@ first in-cap payment and first over-cap rejection verified end to end.
 Contract IDs and transaction hashes are recorded in
 [`reports/testnet-deployments.md`](reports/testnet-deployments.md).
 
-2026-12-15: attack harness (`scripts/attack.mjs`) and batcher contract built
-and offline-checked; the live run was blocked that day by the building
-session's egress policy (no outbound POST, and Soroban RPC is POST-only), so
-scenario verdicts are still pending the first full run. Details in
-[`reports/attack-suite-2026-12-15.md`](reports/attack-suite-2026-12-15.md).
+2026-12-15: attack harness (`scripts/attack.mjs`) and batcher contract built,
+then run live on testnet: **scenarios 1–7 and 9 all PASS (8/8)** — the cap
+held against oversized, structured, wrong-token, non-`transfer`, expired,
+zero/negative, rolling-window-boundary, and two-transfers-in-one-transaction
+attacks. Full evidence with tx hashes in
+[`reports/attack-run-2026-12-15.md`](reports/attack-run-2026-12-15.md).
+Scenario 8 (815-entry history exhaustion) is still to run
+(`node scripts/attack.mjs --scenario8`).
 
 ## Safety
 

@@ -239,6 +239,78 @@ async function attempt(label, wallet, opFactory, { ruleId = 1, signerKey = agent
 const transferOp = (token, from, to, amount) => (auth) =>
   invoke(token, "transfer", [addr(from), addr(to), i128(amount)], auth);
 
+// Manual auth entries for nested (batcher) invocations. Soroban recording-mode
+// simulation only supports root-level authorization, so a batcher root with
+// transfer sub-invocations fails recording with Error(Auth, InvalidAction)
+// before any signing happens. Build one SorobanAuthorizationEntry per
+// transfer sub-invocation (root = the transfer itself; a single entry rooted
+// at the batcher does not match the nested require_auth), each signed with
+// the v0.8.0 auth digest under agent rule 1. The policy still sees both
+// contexts in one transaction and enforces the cumulative cap.
+function authorizedInvocation(contract, fn, args, subs = []) {
+  return new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(contract).toScAddress(), functionName: fn, args,
+      })),
+    subInvocations: subs,
+  });
+}
+
+async function manualAttempt(label, wallet, root, subs, { ruleId = 1, signerKey = agent } = {}) {
+  const before = await policyState(wallet).catch(() => null);
+  const expiry = (await latestLedger()) + 100;
+  const signer = xdr.ScVal.scvVec([
+    xdr.ScVal.scvSymbol("External"), addr(CFG.verifier),
+    xdr.ScVal.scvBytes(signerKey.rawPublicKey()),
+  ]);
+  const entries = subs.map((s) => {
+    const nonce = xdr.Int64.fromString(String(BigInt("0x" + randomBytes(6).toString("hex"))));
+    const rootInv = authorizedInvocation(s.contract, s.fn, s.args);
+    const payload = hash(xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
+      new xdr.HashIdPreimageSorobanAuthorization({
+        networkId: hash(Buffer.from(Networks.TESTNET)),
+        nonce, signatureExpirationLedger: expiry, invocation: rootInv,
+      }),
+    ).toXDR());
+    const ruleIds = xdr.ScVal.scvVec([xdr.ScVal.scvU32(ruleId)]);
+    const preimage = xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("account"), val: addr(wallet) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("context_rule_ids"), val: ruleIds }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("signature_payload"), val: xdr.ScVal.scvBytes(payload) }),
+    ]);
+    return new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(wallet).toScAddress(),
+          nonce, signatureExpirationLedger: expiry,
+          signature: xdr.ScVal.scvMap([
+            new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("context_rule_ids"), val: ruleIds }),
+            new xdr.ScMapEntry({
+              key: xdr.ScVal.scvSymbol("signers"),
+              val: xdr.ScVal.scvMap([new xdr.ScMapEntry({
+                key: signer, val: xdr.ScVal.scvBytes(signerKey.sign(hash(preimage.toXDR()))),
+              })]),
+            }),
+          ]),
+        })),
+      rootInvocation: rootInv,
+    });
+  });
+  const tx = await buildTx([invoke(root.contract, root.fn, root.args, entries)]);
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    const errs = extractErrors(sim);
+    const after = await policyState(wallet).catch(() => null);
+    console.log(`  ${label}: REJECTED ${errs.named.join(" ")} codes=${errs.codes.join(",") || "none-in-diagnostics"}`);
+    return { label, outcome: "REJECTED_SIM", ...errs, policyBefore: before, policyAfter: after };
+  }
+  const res = await submit(tx, sim);
+  const after = await policyState(wallet).catch(() => null);
+  console.log(`  ${label}: ${res.status} ${res.hash} ledger=${res.ledger}`);
+  return { label, outcome: res.status, hash: res.hash, ledger: res.ledger, policyBefore: before, policyAfter: after };
+}
+
 // --- Deployment helpers -----------------------------------------------------
 async function ensureWasm(path) {
   const wasm = readFileSync(path);
@@ -368,11 +440,14 @@ async function s9() {
   const s = scenario(9, "Two transfers in one transaction (batcher sub-invocations)",
     { ...w, batcher: batcher.contractId, batcherDeployHash: batcher.hash },
     "30+30 AUSD in one op rejected (SpendingLimitExceeded #3221 on 2nd context); 20+20 succeeds; then 6+6 (52>50) rejected atomically, spent stays 40");
-  const two = (a, b) => (auth) => invoke(batcher.contractId, "two_transfers",
-    [addr(CFG.token), addr(w.wallet), addr(CFG.merchant), i128(a), i128(b)], auth);
-  s.attempts.push(await attempt("batch 30+30 AUSD", w.wallet, two(30n * AUSD, 30n * AUSD), { contexts: 2 }));
-  s.attempts.push(await attempt("batch 20+20 AUSD", w.wallet, two(20n * AUSD, 20n * AUSD), { contexts: 2 }));
-  s.attempts.push(await attempt("batch 6+6 AUSD (past cap)", w.wallet, two(6n * AUSD, 6n * AUSD), { contexts: 2 }));
+  const two = (a, b) => manualAttempt(`batch ${a / AUSD}+${b / AUSD} AUSD`, w.wallet,
+    { contract: batcher.contractId, fn: "two_transfers",
+      args: [addr(CFG.token), addr(w.wallet), addr(CFG.merchant), i128(a), i128(b)] },
+    [a, b].map((amt) => ({ contract: CFG.token, fn: "transfer",
+      args: [addr(w.wallet), addr(CFG.merchant), i128(amt)] })));
+  s.attempts.push(await two(30n * AUSD, 30n * AUSD));
+  s.attempts.push(await two(20n * AUSD, 20n * AUSD));
+  s.attempts.push(await two(6n * AUSD, 6n * AUSD));
   const spent = (await policyState(w.wallet)).cached_total_spent;
   s.notes.push(`cached_total_spent after=${spent} (expected ${40n * AUSD})`);
   verdict(s, rejected(s.attempts[0]) && succeeded(s.attempts[1]) && rejected(s.attempts[2]) && spent === String(40n * AUSD));
@@ -420,10 +495,11 @@ async function s8() {
   let done = 0;
   while (done < 815) {
     const n = Math.min(BATCH, 815 - done);
-    const a = await attempt(`batch ${n} x 1 base unit (${done + n}/815)`, w.wallet,
-      (auth) => invoke(batcher.contractId, "batch_transfers",
-        [addr(CFG.token), addr(w.wallet), addr(CFG.merchant), i128(1n), u32(n)], auth),
-      { contexts: n });
+    const a = await manualAttempt(`batch ${n} x 1 base unit (${done + n}/815)`, w.wallet,
+      { contract: batcher.contractId, fn: "batch_transfers",
+        args: [addr(CFG.token), addr(w.wallet), addr(CFG.merchant), i128(1n), u32(n)] },
+      Array.from({ length: n }, () => ({ contract: CFG.token, fn: "transfer",
+        args: [addr(w.wallet), addr(CFG.merchant), i128(1n)] })));
     s.attempts.push(a);
     if (!succeeded(a)) { verdict(s, false, `batch failed at ${done}/${815}; lower S8_BATCH or run sequentially`); return; }
     done += n;
