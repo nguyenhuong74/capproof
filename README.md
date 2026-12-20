@@ -13,6 +13,9 @@ anyone can verify on an explorer.
 
 Built for **Stellar Hacks: Full Orbit** (DoraHacks). Testnet only; no real funds.
 
+- **Demo video (90s):** https://youtu.be/4vC-krnC3Gg
+- **DoraHacks submission:** https://dorahacks.io/build/54625
+
 ## Why live testnet evidence
 
 Local property-testing of policy bypasses already exists (e.g. Breakwater).
