@@ -67,6 +67,20 @@ See [`docs/attack-scenarios.md`](docs/attack-scenarios.md). In short:
 
 ## Running the attack suite
 
+Prerequisites: Rust (target `wasm32v1-none`), Stellar CLI >= 25.2.0, Node.js.
+Install the harness dependency and create funded throwaway testnet identities
+(the harness reads `feepayer`/`agent`/`owner` from the Stellar CLI identity
+store, or from `FEE_SECRET`/`AGENT_SECRET`/`OWNER_SECRET` env vars):
+
+```bash
+npm install
+for id in feepayer agent owner; do
+  stellar keys generate "$id" --network testnet --fund
+done
+```
+
+Then build and run:
+
 ```bash
 stellar contract build            # agent wallet + batcher WASMs
 node scripts/attack.mjs --dry-run # offline config/key/WASM checks
